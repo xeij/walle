@@ -17,6 +17,7 @@ struct Config: Codable {
     var reserve = -1               // ElevenLabs credits to leave untouched. -1: readback's reserve
     var robotVoice = true          // play the ElevenLabs voice through a friendly robot effect
     var robotPitch = 250.0         // how much higher the robot speaks, in cents (100 is one semitone)
+    var robotSpeed = 1.12          // how fast the robot voice talks; 1 is the voice as recorded
     var robotMetal = 0.5           // 0 to 1, how strong the metallic ring is
     var claudePath = ""            // empty: looked up in the usual places
 
@@ -43,6 +44,7 @@ struct Config: Codable {
         reserve = try c.decodeIfPresent(Int.self, forKey: .reserve) ?? d.reserve
         robotVoice = try c.decodeIfPresent(Bool.self, forKey: .robotVoice) ?? d.robotVoice
         robotPitch = try c.decodeIfPresent(Double.self, forKey: .robotPitch) ?? d.robotPitch
+        robotSpeed = try c.decodeIfPresent(Double.self, forKey: .robotSpeed) ?? d.robotSpeed
         robotMetal = try c.decodeIfPresent(Double.self, forKey: .robotMetal) ?? d.robotMetal
         claudePath = try c.decodeIfPresent(String.self, forKey: .claudePath) ?? d.claudePath
     }

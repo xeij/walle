@@ -228,7 +228,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     /// Only called while the engine is stopped.
     private func wire(_ config: Config) {
         let metal = max(0, min(1, config.robotMetal))
-        let want = config.robotVoice ? [config.robotPitch, metal] : []
+        let want = config.robotVoice ? [config.robotPitch, metal, config.robotSpeed] : []
         guard chain != want else { return }
         if chain == nil {
             [node, pitch, comb].forEach(engine.attach)
@@ -244,6 +244,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
         }
         let wet = 0.6 * metal, feedback = 0.2 + 0.5 * metal
         pitch.pitch = Float(max(-1200, min(1200, config.robotPitch)))   // cents
+        pitch.rate = Float(max(0.7, min(1.6, config.robotSpeed)))        // tempo only; the pitch is set above
         comb.delayTime = 0.008                                          // 8 ms: rings at 125 Hz and its multiples
         comb.feedback = Float(feedback * 100)
         comb.wetDryMix = Float(wet * 100)

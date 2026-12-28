@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WALLE: a little robot for your MacBook notch</title>
+<meta name="description" content="WALLE lives in your MacBook notch. Ask him anything by typing or talking; he answers out loud, can see the window you point him at, and learns how you talk. Free and open source.">
+<meta property="og:title" content="WALLE: a little robot for your MacBook notch">
+<meta property="og:description" content="Ask by typing or talking. He answers out loud, sees your window when you point at him, and learns how you talk.">
+<meta property="og:image" content="https://walle.trever.app/walle.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f7f6f4; --paper-2: #eeede9; --field: #fff; --ink: #0a0a0a; --ink-2: #2a2a28;
+    --muted: #62615c; --subtle: #8a8983; --line: #e3e2dd; --radius: 12px;
+    --glass-bg: rgb(255 255 255 / .62); --glass-line: rgb(10 10 10 / .08);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / .03), 0 8px 24px -12px rgb(0 0 0 / .1);
+    --shadow-float: 0 1px 2px rgb(0 0 0 / .05), 0 24px 60px -24px rgb(0 0 0 / .28);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .mono { font: 500 12px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1, h2 { font-family: Newsreader, Georgia, serif; font-weight: 400; letter-spacing: -.02em; margin: 0; }
+  h1 { font-size: clamp(42px, 7vw, 76px); line-height: 1.02; }
+  h2 { font-size: clamp(30px, 4.4vw, 46px); line-height: 1.08; }
+  .grey { color: var(--subtle); }
+  p { margin: 0; }
+
+  header { position: sticky; top: 12px; z-index: 10; margin-top: 12px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 18px; border-radius: 999px;
+         background: var(--glass-bg); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+         border: 1px solid var(--glass-line); box-shadow: 0 8px 32px rgb(0 0 0 / .08); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+  .brand small { font-weight: 400; color: var(--muted); }
+  .nav { display: flex; gap: 6px; align-items: center; }
+  .nav a { text-decoration: none; font-size: 15px; padding: 8px 12px; border-radius: 999px; color: var(--ink-2); }
+  .nav a:hover { background: rgb(10 10 10 / .05); }
+  .nav a.btn, .nav a.btn:hover { color: #fff; background: var(--ink); }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer; text-decoration: none; font: 500 16px/1 Geist, system-ui, sans-serif;
+         padding: 14px 20px; border-radius: 999px; background: var(--ink); color: #fff; transition: transform .12s, background .12s; }
+  .btn:hover { background: var(--ink-2); }
+  .btn:active { transform: scale(.98); }
+  .btn.ghost { background: var(--glass-bg); color: var(--ink); border: 1px solid var(--glass-line); }
+  .btn.ghost:hover { background: #fff; }
+  .btn.small { padding: 9px 14px; font-size: 14px; }
+
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .hero p.lead { max-width: 620px; margin: 22px auto 0; font-size: 20px; color: var(--muted); }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 30px; }
+  .note { margin-top: 14px; font-size: 14px; color: var(--subtle); }
+
+  /* The notch, drawn: a black island with the robot on the left and a panel below. */
+  .stage { margin: 54px auto 0; max-width: 760px; border-radius: 22px; background: linear-gradient(160deg, #cfd6dd, #e9dfd3 55%, #d9c9c4);
+           box-shadow: var(--shadow-float); padding: 0 0 46px; overflow: hidden; border: 1px solid var(--glass-line); }
+  .island { width: 392px; max-width: 92%; margin: 0 auto; }
+  .island .top { height: 40px; background: #000; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+  .island .panel { background: rgb(22 22 24 / .78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 0 0 22px 22px;
+                   padding: 14px 18px 16px; text-align: left; color: #fff; border: 1px solid rgb(255 255 255 / .12); border-top: 0; }
+  .chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: rgb(255 255 255 / .62); background: rgb(255 255 255 / .1); padding: 4px 9px; border-radius: 999px; }
+  .q { margin-top: 10px; font-size: 13px; color: rgb(255 255 255 / .6); }
+  .a { margin-top: 6px; font-size: 15px; line-height: 1.45; min-height: 44px; }
+  .field { margin-top: 12px; background: rgb(255 255 255 / .1); border-radius: 12px; padding: 9px 12px; font-size: 14px; color: rgb(255 255 255 / .45); }
+  .bars { display: flex; gap: 3px; align-items: center; height: 18px; }
+  .bars i { width: 3px; background: #fff; border-radius: 2px; animation: bar 0.9s ease-in-out infinite; }
+  .bars i:nth-child(2) { animation-delay: .15s; } .bars i:nth-child(3) { animation-delay: .3s; } .bars i:nth-child(4) { animation-delay: .45s; }
+  @keyframes bar { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+  .bot { width: 30px; height: 30px; }
+  .bot .eyes { animation: blink 4.6s infinite; transform-origin: 50% 58%; }
+  @keyframes blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(.1); } }
+  .bot.big { width: 84px; height: 84px; margin: 0 auto 26px; display: block; animation: bob 3.4s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+  section { padding: 84px 0; }
+  .head { max-width: 640px; }
+  .head p { margin-top: 14px; color: var(--muted); font-size: 18px; }
+
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 36px; }
+  .card { background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-card); }
+  .card h3 { margin: 10px 0 8px; font: 500 19px/1.3 Geist, sans-serif; }
+  .card p { color: var(--muted); font-size: 16px; }
+  .code { position: relative; margin-top: 16px; background: var(--ink); color: #f1f0ec; border-radius: 10px; padding: 16px 16px 16px 18px;
+          font: 400 13.5px/1.6 "Geist Mono", ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
+  .code .btn { position: absolute; top: 10px; right: 10px; background: #fff; color: var(--ink); }
+  .code.prompt { padding-top: 52px; max-height: 250px; overflow: auto; }
+  ol.plain { margin: 14px 0 0; padding-left: 20px; color: var(--muted); font-size: 16px; }
+  ol.plain li { margin: 4px 0; }
+
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 36px; }
+  .dark { background: var(--ink); color: #fff; }
+  .dark .head p, .dark .card p { color: #b9b8b2; }
+  .dark .card { background: #151514; border-color: #2a2a28; box-shadow: none; }
+  .dark .mono { color: #8a8983; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 30px; font-size: 16px; }
+  td { padding: 14px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  td:first-child { width: 44%; font-weight: 500; padding-right: 18px; }
+  td:last-child { color: var(--muted); }
+  kbd { font: 500 13px "Geist Mono", monospace; background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+
+  ul.facts { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 12px; color: var(--muted); max-width: 760px; }
+  ul.facts li { padding-left: 22px; position: relative; }
+  ul.facts li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+
+  footer { padding: 34px 0 50px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  @media (max-width: 820px) { .steps { grid-template-columns: 1fr; } .grid { grid-template-columns: 1fr 1fr; } .nav a.hide { display: none; } section { padding: 60px 0; } }
+  @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bot" viewBox="0 0 100 100">
+    <line x1="50" y1="20" x2="50" y2="9" stroke="#b9b9b9" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="50" cy="7" r="5.5" fill="#cfcfcf"/>
+    <rect x="6" y="46" width="12" height="24" rx="5" fill="#bdbdbd"/>
+    <rect x="82" y="46" width="12" height="24" rx="5" fill="#bdbdbd"/>
+    <rect x="12" y="18" width="76" height="72" rx="27" fill="#fff"/>
+    <rect x="12" y="18" width="76" height="72" rx="27" fill="none" stroke="#dcdcdc" stroke-width="1.5"/>
+    <rect x="23" y="32" width="54" height="46" rx="17" fill="#0a0a0a"/>
+    <g class="eyes" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
+      <path d="M31 60a6.5 6.5 0 0 1 13 0"/><path d="M56 60a6.5 6.5 0 0 1 13 0"/>
+    </g>
+  </symbol>
+</svg>
+
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <a class="brand" href="#top"><svg class="bot"><use href="#bot"/></svg>WALLE <small>by Trever</small></a>
+      <nav class="nav">
+        <a class="hide" href="#install">Install</a>
+        <a class="hide" href="#does">What he does</a>
+        <a class="hide" href="#privacy">Privacy</a>
+        <a class="btn small" href="https://github.com/xeij/walle">GitHub</a>
+      </nav>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <svg class="bot big"><use href="#bot"/></svg>
+    <h1>A little robot for your notch.<br><span class="grey">Ask him anything, out loud.</span></h1>
+    <p class="lead">WALLE lives beside your MacBook camera. Type or hold a key and talk; he answers in a sentence or two, can see the window you point him at, and gets to know how you talk.</p>
+    <div class="cta">
+      <a class="btn" href="#install">Install in two minutes</a>
+      <a class="btn ghost" href="https://github.com/xeij/walle">See the code</a>
+    </div>
+    <p class="note">Free and open source. macOS 14 or newer. Runs on your own Claude Code sign-in.</p>
+
+    <div class="stage" aria-label="WALLE answering a question below the notch">
+      <div class="island">
+        <div class="top"><svg class="bot"><use href="#bot"/></svg><span class="bars"><i></i><i></i><i></i><i></i></span></div>
+        <div class="panel">
+          <span class="chip">Safari · Weather in Barcelona</span>
+          <p class="q">what should I wear today?</p>
+          <p class="a" id="typed"></p>
+          <div class="field">Ask anything</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="head">
+        <p class="mono">Install</p>
+        <h2 style="margin-top:14px">Two ways in. <span class="grey">Both take a couple of minutes.</span></h2>
+        <p>You need a Mac on macOS 14 or newer and <a href="https://code.claude.com">Claude Code</a>, signed in. A voice key from ElevenLabs is optional; without one he uses the Mac's own voice.</p>
+      </div>
+      <div class="steps">
+        <div class="card">
+          <p class="mono">Fastest</p>
+          <h3>Paste this into Claude Code</h3>
+          <p>Claude clones the project, checks what your Mac needs and walks you through the rest.</p>
+          <div class="code prompt"><button class="btn small" data-copy="prompt">Copy prompt</button><span id="prompt">Install WALLE, the open source notch assistant, on this Mac.
+
+1. Check that this is macOS 14 or newer, that the Xcode command line tools are installed (run xcode-select --install if not) and that the claude command works.
+2. Clone https://github.com/xeij/walle into ~/Projects/walle, or pull if it is already there. Read its README and install.sh before running anything.
+3. Do not run the setup yourself: it asks me questions and may ask for my ElevenLabs API key, which I will type into the terminal, never into this chat. Tell me to run:  ! cd ~/Projects/walle && ./install.sh
+4. When I say it is done, check that /Applications/WALLE.app is running, then walk me through allowing Screen Recording, Microphone and Speech Recognition in System Settings, and tell me to quit and reopen WALLE once after Screen Recording.
+5. Finish by telling me the hotkey and how to use him in three short lines.</span></div>
+        </div>
+        <div class="card">
+          <p class="mono">By hand</p>
+          <h3>Three lines in Terminal</h3>
+          <p>The installer builds the app, asks which model, voice and hotkey you want, and puts WALLE in Applications.</p>
+          <div class="code"><button class="btn small" data-copy="cmd">Copy</button><span id="cmd">git clone https://github.com/xeij/walle
+cd walle
+./install.sh</span></div>
+          <ol class="plain">
+            <li>Answer the few setup questions.</li>
+            <li>Allow Screen Recording, Microphone and Speech Recognition when macOS asks.</li>
+            <li>Quit and reopen WALLE once after Screen Recording.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="does" class="dark">
+    <div class="wrap">
+      <div class="head">
+        <p class="mono">What he does</p>
+        <h2 style="margin-top:14px">Small, quick <span class="grey">and on your side.</span></h2>
+      </div>
+      <div class="grid">
+        <div class="card"><p class="mono">01</p><h3>Talk or type</h3><p>Tap the hotkey to type. Hold it to talk and let go to send. He answers out loud in a friendly robot voice.</p></div>
+        <div class="card"><p class="mono">02</p><h3>Sees what you see</h3><p>Point at him and ask about the window in front: an error, a chart, a page. He looks only then.</p></div>
+        <div class="card"><p class="mono">03</p><h3>Gets to know you</h3><p>After each chat he updates a short notebook on how you talk and what you are into, and talks more like your friend.</p></div>
+        <div class="card"><p class="mono">04</p><h3>Stays out of the way</h3><p>He sits in the notch, uses almost no power at rest, and closes with Esc.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="use">
+    <div class="wrap">
+      <div class="head">
+        <p class="mono">Using him</p>
+        <h2 style="margin-top:14px">One key. <span class="grey">That is the whole manual.</span></h2>
+      </div>
+      <table>
+        <tr><td>Tap <kbd>Ctrl</kbd> <kbd>Opt</kbd> <kbd>Space</kbd>, or click him</td><td>Opens the panel. Type a question and press Enter.</td></tr>
+        <tr><td>Hold <kbd>Ctrl</kbd> <kbd>Opt</kbd> <kbd>Space</kbd></td><td>Talk. Let go to send.</td></tr>
+        <tr><td><kbd>Esc</kbd>, or click elsewhere</td><td>Closes him.</td></tr>
+        <tr><td>Right-click him</td><td>Switches for voice, screen, web search, memory and opening at login.</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="privacy" style="padding-top:0">
+    <div class="wrap">
+      <div class="head">
+        <p class="mono">Privacy</p>
+        <h2 style="margin-top:14px">Yours, <span class="grey">on your Mac.</span></h2>
+      </div>
+      <ul class="facts">
+        <li>He looks at your screen only for a question you ask after pointing at him. The picture is never saved to disk.</li>
+        <li>Questions, and screenshots when he looks, go to Anthropic through your own Claude Code sign-in. Spoken answers go to ElevenLabs only if you choose that voice.</li>
+        <li>Your API key is stored in the macOS Keychain. His notebook and settings are files only your user can read, and the notebook can be switched off or wiped from his menu.</li>
+        <li>The whole thing is open source under the MIT licence, so you can read every line.</li>
+      </ul>
+      <div class="cta" style="justify-content:flex-start;margin-top:34px">
+        <a class="btn" href="#install">Install WALLE</a>
+        <a class="btn ghost" href="https://github.com/xeij/walle">GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>WALLE is a side project from <a href="https://trever.app">Trever</a>. Not affiliated with any film studio.</span>
+    <span><a href="https://github.com/xeij/walle">github.com/xeij/walle</a></span>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>
