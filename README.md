@@ -24,9 +24,11 @@ cd walle
 
 | | |
 |---|---|
+| `walle` in a terminal, Spotlight, or just log in | Starts him; setup can make him open at login |
 | Tap the hotkey (Ctrl+Opt+Space), or click him | Open, type a question, Enter |
 | Hold the hotkey | Talk; let go to send |
 | Esc, or click elsewhere | Close |
+| `walle quit`, or Cmd+Q while his panel is open | Quits him (`walle restart` and `walle setup` also exist) |
 | Right-click him | Switches for voice, screen, web search, memory and login item |
 
 macOS asks for Screen Recording the first time he looks at a window, and for Microphone and Speech Recognition the first time the hotkey is held. After allowing Screen Recording, quit and reopen him once.

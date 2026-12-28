@@ -7,6 +7,7 @@ struct Config: Codable {
     var seeWindow = true           // attach a screenshot of the front window to each question
     var webSearch = true           // let him search the web
     var memory = true              // keep a notebook about the person and learn how they talk
+    var openAtLogin = false        // start with the Mac, so he is always in the notch
     var hotkeyKeyCode = 49         // space
     var hotkeyModifiers = ["control", "option"]
     var elevenLabs = true          // false: always the Mac's own voice
@@ -34,6 +35,7 @@ struct Config: Codable {
         seeWindow = try c.decodeIfPresent(Bool.self, forKey: .seeWindow) ?? d.seeWindow
         webSearch = try c.decodeIfPresent(Bool.self, forKey: .webSearch) ?? d.webSearch
         memory = try c.decodeIfPresent(Bool.self, forKey: .memory) ?? d.memory
+        openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? d.openAtLogin
         hotkeyKeyCode = try c.decodeIfPresent(Int.self, forKey: .hotkeyKeyCode) ?? d.hotkeyKeyCode
         hotkeyModifiers = try c.decodeIfPresent([String].self, forKey: .hotkeyModifiers) ?? d.hotkeyModifiers
         elevenLabs = try c.decodeIfPresent(Bool.self, forKey: .elevenLabs) ?? d.elevenLabs

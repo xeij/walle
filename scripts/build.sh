@@ -24,5 +24,23 @@ if [[ "${1:-}" == "install" ]]; then
     rm -rf /Applications/WALLE.app
     cp -R "$app" /Applications/WALLE.app
     open /Applications/WALLE.app
-    echo "Installed /Applications/WALLE.app and started it."
+
+    # A `walle` command, so opening him is one word in any terminal.
+    bin="${WALLE_BIN:-$HOME/.local/bin}"
+    mkdir -p "$bin"
+    cat > "$bin/walle" <<'WALLE'
+#!/bin/sh
+# Opens WALLE, the notch assistant. walle | walle quit | walle restart | walle setup
+app=/Applications/WALLE.app
+case "${1:-open}" in
+    open) open "$app" ;;
+    quit) pkill -x WALLE || true ;;
+    restart) pkill -x WALLE; sleep 1; open "$app" ;;
+    setup) "$app/Contents/MacOS/WALLE" setup && { pkill -x WALLE; sleep 1; open "$app"; } ;;
+    *) echo "usage: walle [open|quit|restart|setup]" >&2; exit 2 ;;
+esac
+WALLE
+    chmod +x "$bin/walle"
+    echo "Installed /Applications/WALLE.app and started it. Open him any time with: walle"
+    case ":$PATH:" in *":$bin:"*) ;; *) echo "Note: $bin is not on PATH. Add it, or run $bin/walle." ;; esac
 fi

@@ -34,6 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.webSearch = config.webSearch
         model.remember = config.memory
         model.onForget = { [weak self] in self?.memory.forget() }
+        // Setup may have asked for him to start with the Mac. Only the installed copy signs up for that.
+        if config.openAtLogin, SMAppService.mainApp.status != .enabled, Bundle.main.bundlePath.hasPrefix("/Applications/") {
+            do { try SMAppService.mainApp.register() } catch { log("open at login: \(error.localizedDescription)") }
+        }
         model.loginItem = SMAppService.mainApp.status == .enabled
         model.hotkeyLabel = Hotkey.label(keyCode: config.hotkeyKeyCode, modifiers: config.hotkeyModifiers)
         model.onSubmit = { [weak self] in self?.submit($0) }
@@ -66,6 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.register(keyCode: config.hotkeyKeyCode, modifiers: config.hotkeyModifiers)
 
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == 12, event.modifierFlags.contains(.command) {  // Cmd+Q while his panel is open
+                NSApp.terminate(nil)
+                return nil
+            }
             if event.keyCode == 53 {  // escape
                 self?.close()
                 return nil
@@ -368,6 +376,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         config.seeWindow = model.seeWindow
         config.webSearch = model.webSearch
         config.memory = model.remember
+        config.openAtLogin = model.loginItem
         config.save()
         if !model.voiceOn { voice.stop(); model.speaking = false }
         let wanted = model.loginItem

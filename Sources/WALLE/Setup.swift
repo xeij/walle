@@ -77,6 +77,7 @@ enum Setup {
         print("")
         config.seeWindow = yes("Let him see the window you are using? Each question then sends a screenshot of it to Claude", default: config.seeWindow)
         config.webSearch = yes("Let him search the web?", default: config.webSearch)
+        config.openAtLogin = yes("Open him when you log in, so he is always there?", default: true)
 
         let keys: [(String, Int, [String])] = [("Ctrl+Opt+Space", 49, ["control", "option"]), ("Opt+Space", 49, ["option"]),
                                                ("Ctrl+Opt+J", 38, ["control", "option"]), ("Cmd+Shift+J", 38, ["command", "shift"])]
@@ -87,6 +88,7 @@ enum Setup {
 
         config.save()
         print("\nSaved \(Config.file.path).")
+        print("To open him any time, type: walle   (also: walle quit, walle restart, walle setup)")
         print("On first use macOS asks for Screen Recording (to see your window) and Microphone and Speech")
         print("Recognition (to hear you). After allowing Screen Recording, quit and reopen WALLE once.")
         exit(0)
