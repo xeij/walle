@@ -26,10 +26,12 @@ final class BuddyModel: ObservableObject {
     @Published var speaking = false
     @Published var level = 0.0
     @Published var hovering = false
-    /// Whether he will look at the screen for the next question. It is off unless the person turns it
-    /// on: by clicking him, by having the pointer on him when the hotkey is used, or with the eye chip
-    /// in the panel. The chip shows it before anything is sent, and closing the panel turns it off.
-    @Published var look = false
+    /// How he treats the screen for the next question. `ifNeeded`, the default, answers without it and
+    /// takes a picture only when the question cannot be answered otherwise or asks him to look.
+    /// `always` and `never` are the person's own choice, made with the eye chip in the panel, and
+    /// last until the panel closes.
+    enum Look { case never, ifNeeded, always }
+    @Published var look: Look = .ifNeeded
     /// The privacy light. True from just before a picture of the screen is taken until the question
     /// that carries it is finished. Only the one function that reads the screen turns it on.
     @Published var seeing = false

@@ -29,6 +29,7 @@ cd walle
 | Hold the hotkey | Talk; let go to send |
 | Esc, or click elsewhere | Close |
 | `walle quit`, or Cmd+Q while his panel is open | Quits him (`walle restart` and `walle setup` also exist) |
+| Type `/soundoff`, `/soundon`, `/lookoff`, `/forget`, `/help` | Commands in his panel; they change a setting and send nothing |
 | Right-click him | Switches for voice, screen, web search, memory and login item |
 
 macOS asks for Screen Recording the first time he looks at a window, and for Microphone and Speech Recognition the first time the hotkey is held. After allowing Screen Recording, quit and reopen him once.
@@ -39,7 +40,7 @@ macOS asks for Screen Recording the first time he looks at a window, and for Mic
 
 **The answer.** Each question starts the `claude` command once, with a fixed system prompt, web search as its only tool, and none of the user's Claude Code settings, hooks or memory. The screenshot goes in as an image in the same message and the answer is read as it streams.
 
-**The screen.** He never watches the screen. One screenshot of the front window is taken for a question only when the eye chip in his panel is on, and the chip is shown before anything is sent. It is on after a click on him or when the pointer is on him as the hotkey is pressed, off after the hotkey alone, can be flipped by clicking it, and goes off again whenever the panel closes. The picture is held in memory, sent with that question, and never written to disk. A light beside the notch shows it: amber while the next question is set to take a picture, green from just before the picture is taken until that question is finished, and absent otherwise. The light is switched on by the one function that reads the screen, so it cannot be skipped. "Look at my window" in the right-click menu switches the whole ability off.
+**The screen.** He never watches the screen, and most questions are answered without it. A question first goes to the model with no picture; only if the model replies that it has to see the screen (the question points at something there, or asks him to look) is one screenshot of the front window taken and the question asked again with it. The eye chip in his panel can force a look for the next question or forbid it, and resets when the panel closes. A light beside the notch is amber when a look is forced, green from just before a picture is taken until that question is finished, and absent otherwise; it is switched on by the one function that reads the screen. The picture is held in memory and never written to disk. "Look at my window" in the right-click menu, or `/lookoff`, removes the ability.
 
 **The voice.** Speech comes from ElevenLabs' streaming endpoint and is decoded and played as it downloads, through a pitch shift and a short comb delay that make it sound like a small robot. The loudness of that audio moves his mouth.
 

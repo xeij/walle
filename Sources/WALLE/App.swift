@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.loginItem = SMAppService.mainApp.status == .enabled
         model.hotkeyLabel = Hotkey.label(keyCode: config.hotkeyKeyCode, modifiers: config.hotkeyModifiers)
         model.onSubmit = { [weak self] in self?.submit($0) }
-        model.onOpen = { [weak self] in self?.open(byClick: true) }
+        model.onOpen = { [weak self] in self?.open() }
         model.onNote = { Screen.openPermissionSettings() }
         model.onSettings = { [weak self] in self?.settingsChanged() }
         voice.onLevel = { [weak self] in self?.model.level = $0 }
@@ -136,10 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func open(byClick: Bool = false) {
-        if !model.expanded {  // a click on him is a clear "look"; the hotkey alone is not
-            model.look = config.seeWindow && (byClick || model.hovering)
-        }
+    private func open() {
         if model.phase == .idle || model.phase == .answer {
             if Date().timeIntervalSince(lastAnswer) > 90 {
                 model.question = ""
@@ -165,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.input = ""
         model.note = ""
         memory.reflect(config: config)  // what was just said goes into the notebook, now that he is free
-        model.look = false  // looking is chosen again each time he is opened
+        model.look = .ifNeeded  // "always" and "never" are chosen again each time he is opened
         lightOwner += 1
         model.seeing = false
         guard model.expanded else { return }
@@ -257,7 +254,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.input = ""
             model.note = ""
             do {
-                if !model.expanded { model.look = config.seeWindow && model.hovering }
                 try ears.start { [weak self] in self?.model.input = $0 }
                 log("hold: listening")
                 model.phase = .listening
@@ -275,6 +271,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func submit(_ raw: String) {
         let question = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
+        if question.hasPrefix("/") {  // a command for him, not a question: nothing is sent anywhere
+            runCommand(question)
+            return
+        }
         job?.cancel()
         brain.cancel()
         voice.stop()
@@ -291,7 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if config.voice { voice.begin(config: config, lap: lap) }  // sound and connection get ready meanwhile
         if Date().timeIntervalSince(lastAnswer) > 600 { history.removeAll() }
         let earlier = history
-        let look = config.seeWindow && model.look  // only when the panel's eye chip says so
+        let look: BuddyModel.Look = config.seeWindow ? model.look : .never
 
         lightOwner += 1
         let owner = lightOwner
@@ -300,30 +300,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The light goes off when this question is over, however it ends, unless a newer one owns it.
             defer { if self.lightOwner == owner { self.model.seeing = false } }
             var shot = Screen.Shot()
-            if look {
+            let notebook = config.memory ? Memory.read() : ""
+            let started = Date()
+
+            // Takes the picture, with the privacy light on, and says so if macOS has not allowed it yet.
+            @MainActor func takeLook() async {
                 shot = await lookAtScreen()
-                guard !Task.isCancelled else { return }  // closed or asked again while the picture was taken
                 if shot.needsPermission {
                     Screen.requestPermission()
                     model.note = "I can't see your window yet. Click here, switch on WALLE under Screen Recording, then restart me."
                     model.onNote = { Screen.openPermissionSettings() }
                 }
+                model.context = AppDelegate.contextLine(shot)
             }
-            model.context = AppDelegate.contextLine(shot)
-            let prompt = AppDelegate.prompt(question: question, shot: shot, earlier: earlier,
-                                            notebook: config.memory ? Memory.read() : "")
-            let started = Date()
-            do {
-                let answer = try await brain.ask(prompt: prompt, jpeg: shot.jpeg, config: config) { [weak self] text in
+            // One call to the brain. While the text could still turn out to be the word LOOK, it is neither shown nor spoken.
+            @MainActor func think(mayAskToLook: Bool) async throws -> String {
+                let prompt = AppDelegate.prompt(question: question, shot: shot, earlier: earlier, notebook: notebook,
+                                                mayAskToLook: mayAskToLook)
+                return try await brain.ask(prompt: prompt, jpeg: shot.jpeg, config: config) { [weak self] text in
                     Task { @MainActor in
                         guard let self, self.model.question == question,
                               self.model.phase == .thinking || self.voice.expecting else { return }
+                        if mayAskToLook, AppDelegate.couldBeLookRequest(text) { return }
                         self.model.target = text
                         if self.voice.feed(text) {  // he has begun to say it while the rest is written
                             self.model.phase = .answer
                             self.model.speaking = true
                         }
                     }
+                }
+            }
+
+            model.context = ""
+            do {
+                if look == .always {
+                    await takeLook()
+                    guard !Task.isCancelled else { return }  // closed or asked again while the picture was taken
+                }
+                var answer = try await think(mayAskToLook: look == .ifNeeded)
+                if look == .ifNeeded, AppDelegate.isLookRequest(answer) {  // he says he has to see the screen
+                    guard !Task.isCancelled else { return }
+                    log("the question needs the screen: looking")
+                    await takeLook()
+                    guard !Task.isCancelled else { return }
+                    answer = try await think(mayAskToLook: false)
                 }
                 guard !Task.isCancelled else { return }
                 lap.mark("answer complete")
@@ -354,6 +374,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Commands typed into his panel, such as /soundoff. They change a setting and answer in text only.
+    private func runCommand(_ typed: String) {
+        let name = typed.dropFirst().split(separator: " ").first.map { $0.lowercased() } ?? ""
+        let reply: String
+        switch name {
+        case "soundoff", "mute", "quiet":
+            model.voiceOn = false
+            reply = "Voice off. I'll answer in text only. /soundon brings it back."
+        case "soundon", "unmute":
+            model.voiceOn = true
+            reply = "Voice on."
+        case "lookoff":
+            model.seeWindow = false
+            reply = "I can't look at your screen at all now. /lookon lets me again."
+        case "lookon":
+            model.seeWindow = true
+            reply = "I can look again, but only when the eye in this panel is on."
+        case "weboff":
+            model.webSearch = false
+            reply = "Web search off."
+        case "webon":
+            model.webSearch = true
+            reply = "Web search on."
+        case "memoryoff":
+            model.remember = false
+            reply = "I'll stop taking notes about you. /forget also wipes what I have."
+        case "memoryon":
+            model.remember = true
+            reply = "I'll keep getting to know you."
+        case "forget":
+            memory.forget()
+            history.removeAll()
+            reply = "Done. My notebook about you is wiped."
+        case "quit":
+            NSApp.terminate(nil)
+            return
+        default:
+            reply = "Commands: /soundoff /soundon, /lookoff /lookon, /weboff /webon, /memoryoff /memoryon, /forget, /quit."
+        }
+        job?.cancel()
+        brain.cancel()
+        voice.stop()
+        model.speaking = false
+        model.input = ""
+        model.note = ""
+        model.context = ""
+        model.question = typed
+        model.shown = ""
+        model.target = reply
+        model.phase = .answer
+        expand()
+        scheduleClose()
+        model.focusToken += 1
+    }
+
+    /// He answers a question he cannot do without the screen with just this word.
+    static func isLookRequest(_ answer: String) -> Bool {
+        let word = answer.trimmingCharacters(in: CharacterSet.alphanumerics.inverted).uppercased()
+        return word == "LOOK"
+    }
+
+    /// True while streamed text is still a beginning of that word, so it is not flashed on screen.
+    static func couldBeLookRequest(_ text: String) -> Bool {
+        let seen = text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return seen.count <= 6 && ("LOOK".hasPrefix(seen) || seen.hasPrefix("LOOK"))
+    }
+
     /// The only place the screen is read. The privacy light goes on before the picture is taken
     /// and stays on while the picture is in use; with no picture it goes straight off again.
     private func lookAtScreen() async -> Screen.Shot {
@@ -368,14 +455,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return shot.title.isEmpty ? shot.app : "\(shot.app) \u{00B7} \(shot.title)"
     }
 
-    private static func prompt(question: String, shot: Screen.Shot, earlier: [(q: String, a: String)], notebook: String) -> String {
+    private static func prompt(question: String, shot: Screen.Shot, earlier: [(q: String, a: String)], notebook: String,
+                               mayAskToLook: Bool = false) -> String {
         let now = DateFormatter.localizedString(from: Date(), dateStyle: .full, timeStyle: .short)
         var lines = ["It is \(now)."]
         if !shot.app.isEmpty {
             lines.append("The person's front window is in the app \"\(shot.app)\"" +
                          (shot.title.isEmpty ? "." : ", titled \"\(shot.title)\"."))
         }
-        lines.append(shot.jpeg != nil ? "A screenshot of that window is attached." : "No screenshot is available this time.")
+        if shot.jpeg != nil {
+            lines.append("A screenshot of that window is attached.")
+        } else if mayAskToLook {
+            lines.append("You have not been shown their screen. Answer normally whenever you can. Only if the question " +
+                         "cannot be answered without seeing what is on their screen right now (they point at something " +
+                         "there, like \"this\", \"here\", an error, a page, what they are looking at), or they ask you to " +
+                         "look, reply with the single word LOOK and nothing else. You will then be shown their front window.")
+        } else {
+            lines.append("You cannot see their screen for this question. If the answer needs it, say so in a few words.")
+        }
         if !notebook.isEmpty {
             lines.append("\nYour notebook about this person:\n\(notebook)")
         }
@@ -395,7 +492,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func settingsChanged() {
         config.voice = model.voiceOn
         config.seeWindow = model.seeWindow
-        if !model.seeWindow { model.look = false }
         config.webSearch = model.webSearch
         config.memory = model.remember
         config.openAtLogin = model.loginItem
@@ -454,7 +550,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.context = "LOOKING AT SAFARI - WEATHER IN BARCELONA"
         model.question = "what should I wear today?"
         model.expanded = state != "idle"
-        model.look = state != "ask" && state != "idle"
+        model.look = state == "thinking" || state == "done" ? .always : .ifNeeded
         model.seeing = state == "thinking"
         switch state {
         case "idle": model.phase = .idle; model.question = ""; model.context = ""

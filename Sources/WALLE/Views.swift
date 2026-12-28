@@ -198,14 +198,14 @@ struct PrivacyLight: View {
         ZStack {
             if m.seeing {
                 Circle().fill(green).frame(width: 7, height: 7).shadow(color: green.opacity(0.9), radius: 4)
-            } else if m.look && m.expanded {
+            } else if m.look == .always && m.expanded {
                 Circle().fill(amber).frame(width: 6, height: 6)
             }
         }
         .frame(width: 8, height: 8)
         .help(m.seeing ? "WALLE is looking at your front window for this question."
                        : "WALLE will look at your front window with the next question.")
-        .accessibilityLabel(m.seeing ? "Looking at the screen" : (m.look && m.expanded ? "Will look at the screen" : ""))
+        .accessibilityLabel(m.seeing ? "Looking at the screen" : (m.look == .always && m.expanded ? "Will look at the screen" : ""))
     }
 }
 
@@ -264,19 +264,21 @@ struct Dialog: View {
         VStack(alignment: .leading, spacing: 8) {
             if m.seeWindow {
                 // Says whether he will look at the screen for the next question, and switches it.
-                Button { m.look.toggle() } label: {
+                Button {
+                    m.look = m.look == .ifNeeded ? .always : (m.look == .always ? .never : .ifNeeded)
+                } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: m.look ? "eye.fill" : "eye.slash").font(.system(size: 8.5))
+                        Image(systemName: m.look == .never ? "eye.slash" : (m.look == .always || m.seeing ? "eye.fill" : "eye"))
+                            .font(.system(size: 8.5))
                         Text(lookText).font(.ui(10.5, .medium)).lineLimit(1).truncationMode(.tail)
                     }
-                    .foregroundStyle(m.look ? Ink.primary : Ink.secondary)
+                    .foregroundStyle(m.look == .always || m.seeing ? Ink.primary : Ink.secondary)
                     .padding(.horizontal, 8).padding(.vertical, 3.5)
                     .background(Capsule().fill(Ink.field))
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help(m.look ? "He will see your front window with the next question. Click to stop him."
-                             : "He will not see your screen. Click to let him look for the next question.")
+                .help("Click to change: look only if the question needs it, always look, or never look.")
             }
             if !m.question.isEmpty {
                 Text(m.question).font(.ui(12, .medium)).foregroundStyle(Ink.secondary).lineLimit(2)
@@ -315,8 +317,12 @@ struct Dialog: View {
     }
 
     private var lookText: String {
-        guard m.look else { return "Not looking" }
-        return contextText.isEmpty ? "Will look at your window" : contextText
+        if !contextText.isEmpty, m.seeing || m.phase == .answer { return contextText }  // what he was shown
+        switch m.look {
+        case .never: return "Not looking"
+        case .ifNeeded: return "Looks only if needed"
+        case .always: return "Will look at your window"
+        }
     }
 
     /// "LOOKING AT SAFARI - WEATHER IN BARCELONA" becomes "Safari · Weather In Barcelona".
