@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var holdTimer: Timer?
     private var closeTimer: Timer?
     private var quickClose = false
+    private var lightOwner = 0   // which question may switch the privacy light off
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.voiceOn = config.voice
@@ -165,6 +166,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.note = ""
         memory.reflect(config: config)  // what was just said goes into the notebook, now that he is free
         model.look = false  // looking is chosen again each time he is opened
+        lightOwner += 1
+        model.seeing = false
         guard model.expanded else { return }
         model.expanded = false
         if panel.isKeyWindow {  // hand the keyboard back to the app the person was in
@@ -290,10 +293,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let earlier = history
         let look = config.seeWindow && model.look  // only when the panel's eye chip says so
 
+        lightOwner += 1
+        let owner = lightOwner
+        model.seeing = false
         job = Task {
+            // The light goes off when this question is over, however it ends, unless a newer one owns it.
+            defer { if self.lightOwner == owner { self.model.seeing = false } }
             var shot = Screen.Shot()
             if look {
-                shot = await Screen.capture()
+                shot = await lookAtScreen()
                 guard !Task.isCancelled else { return }  // closed or asked again while the picture was taken
                 if shot.needsPermission {
                     Screen.requestPermission()
@@ -344,6 +352,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 scheduleClose()
             }
         }
+    }
+
+    /// The only place the screen is read. The privacy light goes on before the picture is taken
+    /// and stays on while the picture is in use; with no picture it goes straight off again.
+    private func lookAtScreen() async -> Screen.Shot {
+        model.seeing = true
+        let shot = await Screen.capture()
+        if shot.jpeg == nil { model.seeing = false }
+        return shot
     }
 
     private static func contextLine(_ shot: Screen.Shot) -> String {
@@ -438,6 +455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.question = "what should I wear today?"
         model.expanded = state != "idle"
         model.look = state != "ask" && state != "idle"
+        model.seeing = state == "thinking"
         switch state {
         case "idle": model.phase = .idle; model.question = ""; model.context = ""
         case "thinking": model.phase = .thinking

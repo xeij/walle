@@ -177,11 +177,35 @@ struct NotchView: View {
                 .frame(width: m.geo.wing - Self.shoulder).padding(.leading, Self.shoulder)
             Color.clear.frame(width: m.geo.notchW)
             Indicator(m: m)
-                .frame(width: m.geo.wing - Self.shoulder).padding(.trailing, Self.shoulder)
+                .frame(width: m.geo.wing - Self.shoulder, height: m.geo.notchH)
+                .overlay(alignment: .topTrailing) { PrivacyLight(m: m).padding(.top, 5).padding(.trailing, 1) }
+                .padding(.trailing, Self.shoulder)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
         .onTapGesture { m.onOpen() }
+    }
+}
+
+/// The privacy light, at the top corner of the right wing beside the notch. Green and glowing while a picture of the
+/// screen is being taken or is in use, amber while the next question is set to take one, and
+/// absent the rest of the time. It follows the code that reads the screen, not the panel's state.
+struct PrivacyLight: View {
+    @ObservedObject var m: BuddyModel
+
+    var body: some View {
+        let green = Color(red: 0.19, green: 0.82, blue: 0.35), amber = Color(red: 1.0, green: 0.62, blue: 0.04)
+        ZStack {
+            if m.seeing {
+                Circle().fill(green).frame(width: 7, height: 7).shadow(color: green.opacity(0.9), radius: 4)
+            } else if m.look && m.expanded {
+                Circle().fill(amber).frame(width: 6, height: 6)
+            }
+        }
+        .frame(width: 8, height: 8)
+        .help(m.seeing ? "WALLE is looking at your front window for this question."
+                       : "WALLE will look at your front window with the next question.")
+        .accessibilityLabel(m.seeing ? "Looking at the screen" : (m.look && m.expanded ? "Will look at the screen" : ""))
     }
 }
 

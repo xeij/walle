@@ -30,6 +30,9 @@ final class BuddyModel: ObservableObject {
     /// on: by clicking him, by having the pointer on him when the hotkey is used, or with the eye chip
     /// in the panel. The chip shows it before anything is sent, and closing the panel turns it off.
     @Published var look = false
+    /// The privacy light. True from just before a picture of the screen is taken until the question
+    /// that carries it is finished. Only the one function that reads the screen turns it on.
+    @Published var seeing = false
     @Published var focusToken = 0
     @Published var voiceOn = true { didSet { if voiceOn != oldValue { onSettings() } } }
     @Published var seeWindow = true { didSet { if seeWindow != oldValue { onSettings() } } }
