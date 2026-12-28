@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.loginItem = SMAppService.mainApp.status == .enabled
         model.hotkeyLabel = Hotkey.label(keyCode: config.hotkeyKeyCode, modifiers: config.hotkeyModifiers)
         model.onSubmit = { [weak self] in self?.submit($0) }
-        model.onOpen = { [weak self] in self?.open() }
+        model.onOpen = { [weak self] in self?.open(byClick: true) }
         model.onNote = { Screen.openPermissionSettings() }
         model.onSettings = { [weak self] in self?.settingsChanged() }
         voice.onLevel = { [weak self] in self?.model.level = $0 }
@@ -135,7 +135,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func open() {
+    private func open(byClick: Bool = false) {
+        if !model.expanded {  // a click on him is a clear "look"; the hotkey alone is not
+            model.look = config.seeWindow && (byClick || model.hovering)
+        }
         if model.phase == .idle || model.phase == .answer {
             if Date().timeIntervalSince(lastAnswer) > 90 {
                 model.question = ""
@@ -161,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.input = ""
         model.note = ""
         memory.reflect(config: config)  // what was just said goes into the notebook, now that he is free
-        model.lookArmed = model.hovering  // the next question needs the pointer on him again before he looks
+        model.look = false  // looking is chosen again each time he is opened
         guard model.expanded else { return }
         model.expanded = false
         if panel.isKeyWindow {  // hand the keyboard back to the app the person was in
@@ -251,6 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.input = ""
             model.note = ""
             do {
+                if !model.expanded { model.look = config.seeWindow && model.hovering }
                 try ears.start { [weak self] in self?.model.input = $0 }
                 log("hold: listening")
                 model.phase = .listening
@@ -284,7 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if config.voice { voice.begin(config: config, lap: lap) }  // sound and connection get ready meanwhile
         if Date().timeIntervalSince(lastAnswer) > 600 { history.removeAll() }
         let earlier = history
-        let look = config.seeWindow && model.lookArmed  // only when the pointer has been on his island
+        let look = config.seeWindow && model.look  // only when the panel's eye chip says so
 
         job = Task {
             var shot = Screen.Shot()
@@ -374,6 +378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func settingsChanged() {
         config.voice = model.voiceOn
         config.seeWindow = model.seeWindow
+        if !model.seeWindow { model.look = false }
         config.webSearch = model.webSearch
         config.memory = model.remember
         config.openAtLogin = model.loginItem
@@ -432,6 +437,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.context = "LOOKING AT SAFARI - WEATHER IN BARCELONA"
         model.question = "what should I wear today?"
         model.expanded = state != "idle"
+        model.look = state != "ask" && state != "idle"
         switch state {
         case "idle": model.phase = .idle; model.question = ""; model.context = ""
         case "thinking": model.phase = .thinking

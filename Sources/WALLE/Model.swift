@@ -25,10 +25,11 @@ final class BuddyModel: ObservableObject {
     @Published var note = ""         // a hint, such as a missing permission
     @Published var speaking = false
     @Published var level = 0.0
-    @Published var hovering = false { didSet { if hovering { lookArmed = true } } }
-    /// He may look at the screen for a question only after the pointer has been on his island
-    /// since it last closed. A question asked by hotkey alone is answered without a screenshot.
-    var lookArmed = false
+    @Published var hovering = false
+    /// Whether he will look at the screen for the next question. It is off unless the person turns it
+    /// on: by clicking him, by having the pointer on him when the hotkey is used, or with the eye chip
+    /// in the panel. The chip shows it before anything is sent, and closing the panel turns it off.
+    @Published var look = false
     @Published var focusToken = 0
     @Published var voiceOn = true { didSet { if voiceOn != oldValue { onSettings() } } }
     @Published var seeWindow = true { didSet { if seeWindow != oldValue { onSettings() } } }

@@ -238,14 +238,21 @@ struct Dialog: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !contextText.isEmpty {
-                HStack(spacing: 4) {
-                    Image(systemName: "eye.fill").font(.system(size: 8.5))
-                    Text(contextText).font(.ui(10.5, .medium)).lineLimit(1).truncationMode(.tail)
+            if m.seeWindow {
+                // Says whether he will look at the screen for the next question, and switches it.
+                Button { m.look.toggle() } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: m.look ? "eye.fill" : "eye.slash").font(.system(size: 8.5))
+                        Text(lookText).font(.ui(10.5, .medium)).lineLimit(1).truncationMode(.tail)
+                    }
+                    .foregroundStyle(m.look ? Ink.primary : Ink.secondary)
+                    .padding(.horizontal, 8).padding(.vertical, 3.5)
+                    .background(Capsule().fill(Ink.field))
+                    .contentShape(Capsule())
                 }
-                .foregroundStyle(Ink.secondary)
-                .padding(.horizontal, 8).padding(.vertical, 3.5)
-                .background(Capsule().fill(Ink.field))
+                .buttonStyle(.plain)
+                .help(m.look ? "He will see your front window with the next question. Click to stop him."
+                             : "He will not see your screen. Click to let him look for the next question.")
             }
             if !m.question.isEmpty {
                 Text(m.question).font(.ui(12, .medium)).foregroundStyle(Ink.secondary).lineLimit(2)
@@ -281,6 +288,11 @@ struct Dialog: View {
         Text(m.shown).font(.ui(14)).foregroundStyle(Ink.primary).lineSpacing(2.5)
             .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var lookText: String {
+        guard m.look else { return "Not looking" }
+        return contextText.isEmpty ? "Will look at your window" : contextText
     }
 
     /// "LOOKING AT SAFARI - WEATHER IN BARCELONA" becomes "Safari · Weather In Barcelona".

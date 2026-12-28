@@ -39,7 +39,7 @@ macOS asks for Screen Recording the first time he looks at a window, and for Mic
 
 **The answer.** Each question starts the `claude` command once, with a fixed system prompt, web search as its only tool, and none of the user's Claude Code settings, hooks or memory. The screenshot goes in as an image in the same message and the answer is read as it streams.
 
-**The screen.** He takes a screenshot only for a question, and only if the pointer has been on his island since it last closed. A question asked by hotkey alone gets none. The picture is held in memory, sent with that question, and never written to disk.
+**The screen.** He never watches the screen. One screenshot of the front window is taken for a question only when the eye chip in his panel is on, and the chip is shown before anything is sent. It is on after a click on him or when the pointer is on him as the hotkey is pressed, off after the hotkey alone, can be flipped by clicking it, and goes off again whenever the panel closes. The picture is held in memory, sent with that question, and never written to disk. "Look at my window" in the right-click menu switches the whole ability off.
 
 **The voice.** Speech comes from ElevenLabs' streaming endpoint and is decoded and played as it downloads, through a pitch shift and a short comb delay that make it sound like a small robot. The loudness of that audio moves his mouth.
 
