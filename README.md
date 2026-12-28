@@ -4,7 +4,7 @@ A small robot buddy that lives in the MacBook notch. Ask him something by typing
 
 ![WALLE answering a question below the notch](docs/walle.png)
 
-Site: [walle.trever.app](http://walle.trever.app)
+Site: [walle.trever.app](https://walle.trever.app)
 
 Stack: Swift, SwiftUI and AppKit, ScreenCaptureKit, Speech, the Claude Code CLI, ElevenLabs (optional).
 
